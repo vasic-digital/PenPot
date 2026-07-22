@@ -3,6 +3,21 @@
 ## [Unreleased]
 
 ### Added
+- Governance + distribution round (2026-07-22, operator decisions):
+  - `LICENSE` — MIT, copyright holder "Vasic Digital" (closes the README
+    license `[OPEN]` item). Honest note: the Containers module carries NO
+    LICENSE file of its own at this time, so the holder string could not be
+    copied verbatim from it — "Vasic Digital" is the operator's ruled
+    fallback and the discrepancy is recorded here, not papered over.
+    Referenced from README (header table + License section).
+  - `GEMINI.md` — Gemini CLI governance pointer mirroring the established
+    `QWEN.md` pointer pattern (§11.4.157 lockstep mirrors); README
+    governance references updated.
+  - `upstreams/gitlab.sh` — GitLab mirror recipe (§11.4.36,
+    `git@gitlab.com:vasic-digital/PenPot.git`); the GitLab repository
+    https://gitlab.com/vasic-digital/PenPot was created 2026-07-22 via
+    authenticated `glab repo create` and `main` pushed, closing the README
+    GitLab-mirror `[OPEN]` item.
 - Import + hydration mechanisms landed (2026-07-22) — MECHANISMS.md rows
   5/7/8 LANDED (authored directly here by the import work stream;
   project-agnostic, env/manifest-driven, no credentials committed):

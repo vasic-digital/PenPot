@@ -8,7 +8,8 @@
 | Status | SCAFFOLD — structure landed, mechanisms in authoring (see [MECHANISMS.md](MECHANISMS.md)) |
 | Dependency manifest | [helix-deps.yaml](helix-deps.yaml) (per HelixConstitution §11.4.31) |
 | Decoupling contract | [MECHANISMS.md](MECHANISMS.md) |
-| Governance | [CONSTITUTION.md](CONSTITUTION.md) · [CLAUDE.md](CLAUDE.md) · [AGENTS.md](AGENTS.md) · [QWEN.md](QWEN.md) |
+| Governance | [CONSTITUTION.md](CONSTITUTION.md) · [CLAUDE.md](CLAUDE.md) · [AGENTS.md](AGENTS.md) · [QWEN.md](QWEN.md) · [GEMINI.md](GEMINI.md) |
+| License | [MIT](LICENSE) (operator decision 2026-07-22) |
 
 The dedicated, reusable home of ALL PenPot mechanisms and utilities for Helix
 projects, mandated by HelixConstitution §11.4.220 (open-first design tooling):
@@ -113,19 +114,27 @@ Open items:
   bootstraps a throwaway consuming project, runs `incorporate-submodule`
   against this manifest, verifies the produced layout, and runs this module's
   tests — required by §11.4.31, not yet authored.
-- `[OPEN]` GitLab mirror recipe under `upstreams/` — the GitLab repository
-  for this module is not yet confirmed to exist; only the GitHub recipe is
-  present.
 - `[OPEN]` Test suites (all supported types per §11.4.27) — land together
   with the first mechanisms.
-- `[OPEN]` License file — to be confirmed by the operator (Containers uses
-  MIT; not assumed here).
+
+Closed items (operator decisions 2026-07-22, see [CHANGELOG.md](CHANGELOG.md)):
+the GitLab mirror `[OPEN]` (repository
+https://gitlab.com/vasic-digital/PenPot created, `upstreams/gitlab.sh` recipe
+added) and the License `[OPEN]` (MIT [LICENSE](LICENSE) landed; note the
+Containers module itself carries no LICENSE file, so the holder string
+"Vasic Digital" comes from the operator's ruling, not copied from Containers).
 
 ## Governance
 
 This module is governed by the Helix Constitution
 (https://github.com/HelixDevelopment/HelixConstitution), inherited BY
 REFERENCE per §11.4.28 — see [CONSTITUTION.md](CONSTITUTION.md),
-[CLAUDE.md](CLAUDE.md), [AGENTS.md](AGENTS.md), [QWEN.md](QWEN.md). The
+[CLAUDE.md](CLAUDE.md), [AGENTS.md](AGENTS.md), [QWEN.md](QWEN.md),
+[GEMINI.md](GEMINI.md). The
 dependency manifest is `helix-deps.yaml` (§11.4.31). This README is the
 canonical entry point for all documentation in this repository (§11.4.212).
+
+## License
+
+This repository is licensed under the [MIT License](LICENSE) (copyright
+holder: Vasic Digital; operator decision 2026-07-22).
