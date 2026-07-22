@@ -22,6 +22,9 @@ manifest + env config, never as literals):
 - `import-svgs.mjs` — SVGs as editable vectors via the frontend importer.
 - `import-tokens.mjs` — W3C design-tokens (sets + themes) via the native
   importer, theme activation over RPC.
+- `wire-interactions.mjs` — prototype interactions (click→navigate between
+  named boards) + start-frame flow from a flow-map JSON, pure RPC
+  (transit+json `update-file` for interaction payloads).
 
 Per-script docs: [`../docs/scripts/`](../docs/scripts/). Import runs compose
 with [`../hydrate/`](../hydrate/README.md) — imported files require the
