@@ -1,0 +1,27 @@
+# helix-deps.yaml — PenPot submodule Submodule-Dependency Manifest
+# Per HelixConstitution §11.4.31 (Submodule-Dependency-Manifest Mandate).
+#
+# PenPot (vasic-digital/PenPot) declares ONE own-org dependency: the
+# Containers submodule, which this module consumes for ALL container
+# orchestration of the self-hosted PenPot stack (§11.4.220(2) /
+# §11.4.76, rootless per §11.4.161). Consuming projects read this
+# manifest recursively and add Containers at their root per
+# CONST-051(C) flat layout — nested own-org submodule chains are
+# FORBIDDEN; this manifest is the bridge.
+#
+# Schema reference: <constitution-submodule>/Constitution.md §11.4.31.
+# Last updated: 2026-07-22 (initial scaffold of the PenPot submodule).
+
+schema_version: 1
+deps:
+  - name: Containers                                  # canonical name (snake_case checkout dir per §11.4.29: containers/)
+    ssh_url: git@github.com:vasic-digital/Containers.git
+    ref: main
+    why: "Container orchestration framework — the PenPot stack (frontend/backend/exporter/postgres/valkey) boots through it, rootless, per §11.4.220(2) + §11.4.76 + §11.4.161"
+    layout: flat                                      # 'flat' = <root>/<name>/; 'grouped' = <root>/submodules/<name>/
+
+transitive_handling:
+  recursive: true
+  conflict_resolution: operator-required
+
+language_specific_subtree: false

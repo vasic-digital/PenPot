@@ -1,0 +1,192 @@
+# PenPot Design Platform Stack — canonical template (vasic-digital/PenPot)
+# ---------------------------------------------------------------------------
+# Self-hosted PenPot stack: frontend, backend, exporter (2.17.0-verified) +
+# PostgreSQL 16 + Valkey 8 (redis-compatible KV). Rootless podman
+# (§11.4.161), consumed through the Containers submodule (§11.4.76).
+#
+# CONSUMPTION (CONST-051(B) pattern): this file is the canonical TEMPLATE.
+# Each consuming project instantiates it as `compose.<name>.yml` at its own
+# repo root (holding only consumer DATA: port choice, paths, env file) and
+# boots it via the `scripts/penpot_boot.sh` wrapper from this module.
+# Do NOT run this template file directly from inside the submodule.
+#
+# Secrets contract (§11.4.10 — variable NAMES only, values live in the
+# consumer's gitignored env file, e.g. `.env.penpot`):
+#   PENPOT_VERSION, PENPOT_PG_USERNAME, PENPOT_PG_PASSWORD,
+#   PENPOT_SECRET_KEY, PENPOT_PUBLIC_URI
+#
+# Instantiation parameters (project literals stripped per §11.4.28(B); all
+# have upstream-aligned defaults, override per consumer):
+#   PENPOT_HTTP_PORT        host port for the frontend      (default 9001)
+#   PENPOT_CONTAINER_PREFIX container-name prefix           (default penpot)
+#   PENPOT_NETWORK_NAME     podman network name             (default penpot-network)
+#   PENPOT_PG_VOLUME        postgres data volume name       (default penpot-pg-data)
+#   PENPOT_ASSETS_VOLUME    assets volume name              (default penpot-assets)
+#   PENPOT_NGINX_TEMPLATE   path to patched nginx template  (default ./nginx.conf.template,
+#                           relative to the compose file directory)
+#
+# Consumer example (documented as example ONLY, per MECHANISMS.md rule 2):
+# one consumer runs the frontend on host port 9001 because 9000 is occupied
+# by another service, and does not publish postgres/valkey because 5432/6379
+# are taken by unrelated stacks. Those choices are consumer DATA.
+#
+# Resource caps follow the Containers submodule resource policy
+# (scripts/resource-policy/policy.yaml: *-postgres 4g; valkey 1g;
+# browser-heavy exporter 3g/pids 4096; default 2g).
+
+x-penpot-flags: &penpot-flags
+  # Automation-capable local/dev instance baseline: open registration,
+  # password login, no email loop, plain-http cookies, PREPL for manage.py,
+  # telemetry off, access tokens enabled for design-import automation
+  # (`enable-access-tokens` is REQUIRED by the token-auth mandate,
+  # §11.4.220(6)(a)). Harden the flag set for internet-facing instances.
+  PENPOT_FLAGS: >-
+    enable-registration
+    enable-login-with-password
+    disable-email-verification
+    disable-secure-session-cookies
+    enable-prepl-server
+    enable-access-tokens
+    disable-telemetry
+
+services:
+  penpot-frontend:
+    image: docker.io/penpotapp/frontend:${PENPOT_VERSION}
+    container_name: ${PENPOT_CONTAINER_PREFIX:-penpot}-frontend
+    ports:
+      - "${PENPOT_HTTP_PORT:-9001}:8080"
+    volumes:
+      # `penpot-assets` is the compose-internal volume KEY; the host-visible
+      # volume NAME is parameterized under the top-level `volumes:` block.
+      - penpot-assets:/opt/data/assets
+      # Patched nginx template (worker_processes 8, worker_connections 4096):
+      # upstream `auto` spawns one worker per host core; on a many-core host
+      # the preallocated connection tables blow past a 1–2g memory cap.
+      # See ./nginx.conf.template header for the full defect record.
+      - ${PENPOT_NGINX_TEMPLATE:-./nginx.conf.template}:/tmp/nginx.conf.template:ro
+    depends_on:
+      - penpot-backend
+      - penpot-exporter
+    environment:
+      <<: *penpot-flags
+      PENPOT_PUBLIC_URI: ${PENPOT_PUBLIC_URI}
+      PENPOT_HTTP_SERVER_MAX_BODY_SIZE: 367001600
+      PENPOT_BACKEND_URI: http://${PENPOT_CONTAINER_PREFIX:-penpot}-backend:6060
+      PENPOT_EXPORTER_URI: http://${PENPOT_CONTAINER_PREFIX:-penpot}-exporter:6061
+    networks:
+      - penpot-net
+    restart: unless-stopped
+    # 2g (policy default): with upstream nginx defaults (auto → 1 worker per
+    # core × 65535-conn preallocated tables) a 1g cap makes the cgroup
+    # OOM-killer reap workers mid-response (browser sees ERR_EMPTY_RESPONSE —
+    # observed live 2026-07-22 on a 64-core host). Fixed via the patched
+    # template above; 2g keeps ample headroom. NOTE: `cpuset:` is NOT usable
+    # under rootless podman when the host's cgroup delegation exposes no
+    # cpuset controller (verified on the reference deployment host).
+    mem_limit: 2g
+    memswap_limit: 2g
+    pids_limit: 1024
+    oom_score_adj: 500
+
+  penpot-backend:
+    image: docker.io/penpotapp/backend:${PENPOT_VERSION}
+    container_name: ${PENPOT_CONTAINER_PREFIX:-penpot}-backend
+    volumes:
+      - penpot-assets:/opt/data/assets
+    depends_on:
+      - penpot-postgres
+      - penpot-valkey
+    environment:
+      <<: *penpot-flags
+      PENPOT_PUBLIC_URI: ${PENPOT_PUBLIC_URI}
+      PENPOT_HTTP_SERVER_MAX_BODY_SIZE: 367001600
+      PENPOT_SECRET_KEY: ${PENPOT_SECRET_KEY}
+      PENPOT_DATABASE_URI: postgresql://${PENPOT_CONTAINER_PREFIX:-penpot}-postgres/penpot
+      PENPOT_DATABASE_USERNAME: ${PENPOT_PG_USERNAME}
+      PENPOT_DATABASE_PASSWORD: ${PENPOT_PG_PASSWORD}
+      PENPOT_REDIS_URI: redis://${PENPOT_CONTAINER_PREFIX:-penpot}-valkey/0
+      PENPOT_OBJECTS_STORAGE_BACKEND: fs
+      PENPOT_OBJECTS_STORAGE_FS_DIRECTORY: /opt/data/assets
+      PENPOT_TELEMETRY_ENABLED: "false"
+    networks:
+      - penpot-net
+    restart: unless-stopped
+    mem_limit: 4g
+    memswap_limit: 4g
+    pids_limit: 2048
+    oom_score_adj: 500
+
+  penpot-exporter:
+    image: docker.io/penpotapp/exporter:${PENPOT_VERSION}
+    container_name: ${PENPOT_CONTAINER_PREFIX:-penpot}-exporter
+    depends_on:
+      - penpot-valkey
+    environment:
+      PENPOT_PUBLIC_URI: ${PENPOT_PUBLIC_URI}
+      PENPOT_SECRET_KEY: ${PENPOT_SECRET_KEY}
+      # Internal container-network URI the exporter's headless browser hits.
+      PENPOT_INTERNAL_URI: http://${PENPOT_CONTAINER_PREFIX:-penpot}-frontend:8080
+      PENPOT_REDIS_URI: redis://${PENPOT_CONTAINER_PREFIX:-penpot}-valkey/0
+    networks:
+      - penpot-net
+    restart: unless-stopped
+    # Headless Chromium: browser-class caps per resource policy.
+    mem_limit: 3g
+    memswap_limit: 3g
+    pids_limit: 4096
+    oom_score_adj: 500
+
+  penpot-postgres:
+    image: docker.io/library/postgres:16-alpine
+    container_name: ${PENPOT_CONTAINER_PREFIX:-penpot}-postgres
+    stop_signal: SIGINT
+    environment:
+      POSTGRES_INITDB_ARGS: --data-checksums
+      POSTGRES_DB: penpot
+      POSTGRES_USER: ${PENPOT_PG_USERNAME}
+      POSTGRES_PASSWORD: ${PENPOT_PG_PASSWORD}
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${PENPOT_PG_USERNAME} -d penpot"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 5s
+    volumes:
+      - penpot-pg-data:/var/lib/postgresql/data
+    networks:
+      - penpot-net
+    restart: unless-stopped
+    mem_limit: 4g
+    memswap_limit: 4g
+    pids_limit: 1024
+    oom_score_adj: 500
+
+  penpot-valkey:
+    image: docker.io/valkey/valkey:8.1
+    container_name: ${PENPOT_CONTAINER_PREFIX:-penpot}-valkey
+    environment:
+      VALKEY_EXTRA_FLAGS: --maxmemory 128mb --maxmemory-policy volatile-lfu
+    healthcheck:
+      test: ["CMD-SHELL", "valkey-cli ping | grep PONG"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 3s
+    networks:
+      - penpot-net
+    restart: unless-stopped
+    mem_limit: 1g
+    memswap_limit: 1g
+    pids_limit: 1024
+    oom_score_adj: 500
+
+networks:
+  penpot-net:
+    name: ${PENPOT_NETWORK_NAME:-penpot-network}
+    driver: bridge
+
+volumes:
+  penpot-pg-data:
+    name: ${PENPOT_PG_VOLUME:-penpot-pg-data}
+  penpot-assets:
+    name: ${PENPOT_ASSETS_VOLUME:-penpot-assets}
